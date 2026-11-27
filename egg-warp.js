@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Egg Warp - Easy Mode
 // @namespace    https://github.com/oddossososo/egg-warp
-// @version      1.0.1
+// @version      1.0.2
 // @description  A friendly tool to view, change and back up this page's saved game data.
 // @match        https://www.timestables.com/3x3-eggs.html*
 // @run-at       document-idle
@@ -15,12 +15,12 @@
 
   const host = document.createElement("div");
   host.id = "egg-warp-panel";
-  host.style.cssText = "all:initial;position:fixed;z-index:2147483647;right:16px;top:16px";
+  host.style.cssText = "all:initial;display:block;position:fixed;z-index:2147483647;right:16px;top:16px;pointer-events:auto;";
   document.documentElement.append(host);
   const root = host.attachShadow({mode:"open"});
   root.innerHTML = `
   <style>
-  *{box-sizing:border-box} .panel{width:min(760px,calc(100vw - 24px));height:min(690px,calc(100vh - 32px));display:flex;flex-direction:column;background:#10121b;color:#edf0fa;border:1px solid #624b91;border-radius:15px;box-shadow:0 18px 70px #000b;font:13px/1.45 system-ui,sans-serif;overflow:hidden}
+  :host{display:block!important;pointer-events:auto!important} *{box-sizing:border-box} button,input,textarea,select{pointer-events:auto!important} .panel{width:min(760px,calc(100vw - 24px));height:min(690px,calc(100vh - 32px));display:flex;flex-direction:column;background:#10121b;color:#edf0fa;border:1px solid #624b91;border-radius:15px;box-shadow:0 18px 70px #000b;font:13px/1.45 system-ui,sans-serif;overflow:hidden}
   header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(110deg,#2c1d49,#171a2b);cursor:move;user-select:none}.brand{font-weight:850;font-size:15px}.sub,.muted,small{color:#a6aabd}.grow{flex:1}
   button{font:inherit;color:inherit;background:#25283a;border:1px solid #41445c;border-radius:8px;padding:8px 10px;cursor:pointer}button:hover{background:#37304e;border-color:#8b70c3}button.primary{background:#6744ad;border-color:#9572d6}button.danger{background:#542b3a;border-color:#87475d}
   nav{display:flex;gap:6px;padding:9px;background:#151724;border-bottom:1px solid #303347;overflow:auto}nav button{white-space:nowrap;font-size:12px}nav button.active{background:#6243a5}
@@ -95,9 +95,7 @@
       }
     }catch(e){status(e.message||String(e),true);$("#jsonstatus").textContent=e.message||String(e);beep("error");alert(e.message||String(e))}
   }
-  $$("nav button[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-  $$("[data-go]").forEach(b=>b.onclick=()=>tab(b.dataset.go));
-  $$("[data-action]").forEach(b=>b.addEventListener("click",()=>act(b.dataset.action)));
+  root.addEventListener("click", e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.dataset.tab)tab(b.dataset.tab);else if(b.dataset.go)tab(b.dataset.go);else if(b.dataset.action)act(b.dataset.action);});
   $("#search").addEventListener("input",refresh);
   $("#sound").onchange=e=>{sound=e.target.checked;if(sound)beep("success")};
   $("#volume").oninput=e=>volume=Number(e.target.value)/100;
