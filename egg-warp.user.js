@@ -1,0 +1,110 @@
+
+// ==UserScript==
+// @name         Egg Warp Control Center
+// @namespace    https://github.com/oddossososo/egg-warp
+// @version      1.0.0
+// @description  Multi-tab LocalStorage inspector/editor with backup tools and sound effects.
+// @match        https://www.timestables.com/3x3-eggs.html*
+// @run-at       document-idle
+// @grant        none
+// ==/UserScript==
+
+(() => {
+  "use strict";
+  if (window.top !== window.self || document.getElementById("egg-warp-panel")) return;
+
+  const host = document.createElement("div");
+  host.id = "egg-warp-panel";
+  host.style.cssText = "all:initial;position:fixed;z-index:2147483647;right:16px;top:16px";
+  document.documentElement.append(host);
+  const root = host.attachShadow({mode:"open"});
+  root.innerHTML = `
+  <style>
+  *{box-sizing:border-box} .panel{width:min(760px,calc(100vw - 24px));height:min(690px,calc(100vh - 32px));display:flex;flex-direction:column;background:#10121b;color:#edf0fa;border:1px solid #624b91;border-radius:15px;box-shadow:0 18px 70px #000b;font:13px/1.45 system-ui,sans-serif;overflow:hidden}
+  header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(110deg,#2c1d49,#171a2b);cursor:move;user-select:none}.brand{font-weight:850;font-size:15px}.sub,.muted,small{color:#a6aabd}.grow{flex:1}
+  button{font:inherit;color:inherit;background:#25283a;border:1px solid #41445c;border-radius:8px;padding:8px 10px;cursor:pointer}button:hover{background:#37304e;border-color:#8b70c3}button.primary{background:#6744ad;border-color:#9572d6}button.danger{background:#542b3a;border-color:#87475d}
+  nav{display:flex;gap:6px;padding:9px;background:#151724;border-bottom:1px solid #303347;overflow:auto}nav button{white-space:nowrap;font-size:12px}nav button.active{background:#6243a5}
+  main{flex:1;min-height:0;overflow:auto;padding:14px}.view{display:none}.view.active{display:block}h2{font-size:17px;margin:0 0 10px}h3{font-size:13px;color:#d0bdf8;margin:0 0 8px}p{color:#b7bbca;margin:6px 0 12px}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}.card,.stat{background:#191d2b;border:1px solid #34384d;border-radius:10px;padding:12px;min-width:0}.stat span{font-size:11px;color:#a9aec0}.stat strong{display:block;font-size:22px;margin-top:3px}
+  .row,.tools{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:9px 0}.split{display:grid;grid-template-columns:minmax(170px,.8fr) minmax(0,1.5fr);gap:12px}
+  input,textarea,select{width:100%;font:inherit;color:#f0f1f8;background:#0c0f18;border:1px solid #3a3e53;border-radius:8px;padding:9px}textarea{min-height:220px;resize:vertical;font:12px/1.5 ui-monospace,monospace}
+  .list{max-height:420px;overflow:auto;border:1px solid #30364c;border-radius:9px;margin-top:8px}.key{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;border-bottom:1px solid #292e40;overflow-wrap:anywhere}.key.sel{background:#30254b}
+  .notice{padding:10px;border-radius:9px;background:#29233d;border:1px solid #514071;color:#d8cafa;margin:10px 0}.warn{background:#38252b;border-color:#70414c;color:#ffd8df}.foot{padding:8px 12px;border-top:1px solid #303347;color:#9ca2b5;font-size:10px}.hidden{display:none!important}
+  @media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr)}.split{grid-template-columns:1fr}.list{max-height:180px}}
+  </style>
+  <section class="panel">
+    <header id="drag"><div><div class="brand">🥚 EGG WARP <span class="muted">CONTROL CENTER</span></div><div class="sub">Local save inspector · browser only</div></div><span class="grow"></span><button id="min">−</button><button id="close">×</button></header>
+    <nav><button class="active" data-tab="home">Overview</button><button data-tab="browse">Storage browser</button><button data-tab="json">JSON editor</button><button data-tab="backup">Backup / restore</button><button data-tab="settings">Settings & sounds</button></nav>
+    <main id="body">
+      <section class="view active" data-view="home"><h2>Save overview</h2><p>Inspect LocalStorage for this TimesTables page. This cannot read server-side saves or data on other domains.</p>
+        <div class="grid"><div class="stat"><span>Storage keys</span><strong id="count">0</strong></div><div class="stat"><span>Approx. size</span><strong id="size">0 B</strong></div><div class="stat"><span>Selected key</span><strong id="chosen">—</strong></div></div>
+        <div class="card"><h3>Quick actions</h3><div class="tools"><button class="primary" data-go="browse">Browse keys</button><button data-action="export">Download backup</button><button data-action="refresh">Refresh</button></div><div id="summary" class="muted">Loading…</div></div>
+        <div class="notice">Make a backup before editing or deleting anything. The game may overwrite browser values when it saves or synchronises.</div>
+      </section>
+      <section class="view" data-view="browse"><h2>Storage browser</h2><div class="split"><div><input id="search" placeholder="Search keys…"><div class="tools"><button data-action="refresh">Refresh</button><button data-action="new">New key</button></div><div class="list" id="keys"></div></div>
+        <div><h3 id="keytitle">Choose a key</h3><p id="meta" class="muted">Select a key to inspect its value.</p><textarea id="value" disabled placeholder="Selected value…"></textarea><div class="tools"><button class="primary" id="savevalue" data-action="savevalue" disabled>Save value</button><button class="danger" id="delkey" data-action="delete" disabled>Delete key</button><button id="copy" data-action="copy" disabled>Copy</button></div></div></div>
+      </section>
+      <section class="view" data-view="json"><h2>JSON editor</h2><p>Load a JSON key, edit it, validate it, and save it back.</p><label>Choose key</label><select id="pick"><option value="">Choose a key…</option></select><div class="tools"><button data-action="load">Load</button><button data-action="format">Format</button><button data-action="validate">Validate</button></div><textarea id="json" spellcheck="false" placeholder='{"example":true}'></textarea><div class="row"><span id="jsonstatus" class="muted">No JSON loaded.</span><span class="grow"></span><button class="primary" data-action="savejson">Save JSON</button></div></section>
+      <section class="view" data-view="backup"><h2>Backup & restore</h2><div class="card"><h3>Export all keys</h3><p>Download all LocalStorage keys and exact string values in a JSON file.</p><button class="primary" data-action="export">Download backup</button></div><div class="card" style="margin-top:12px"><h3>Import backup</h3><p>Import a backup created by this panel. Matching keys are overwritten.</p><input id="file" type="file" accept=".json,application/json"><div class="tools"><button data-action="import">Import backup</button></div></div><div class="notice warn">Import changes this browser's saved data immediately. Only use a backup you trust.</div></section>
+      <section class="view" data-view="settings"><h2>Settings & sounds</h2><div class="card"><h3>Sound effects</h3><p>Short synthesized UI sounds for clicks, tabs, saves, errors and success.</p><label><input id="sound" type="checkbox" checked style="width:auto"> Enable sound</label><label>Volume</label><input id="volume" type="range" min="0" max="100" value="25"><div class="tools"><button data-action="test">Test sound</button></div></div><div class="card" style="margin-top:12px"><h3>Panel</h3><div class="tools"><button data-action="refresh">Refresh data</button><button data-action="position">Reset position</button></div></div><div class="notice">Privacy: all actions run locally in this tab. No data is sent to a server.</div></section>
+    </main><footer class="foot" id="status">Ready · Local-only</footer>
+  </section>`;
+
+  const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
+  let selected = null, audio, sound = true, volume = .25, drag = null;
+  const allKeys = () => Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(Boolean).sort();
+  const raw = k => localStorage.getItem(k);
+  const parsed = s => {try{return {ok:true,value:JSON.parse(s)}}catch(e){return {ok:false,error:e}}};
+  const status = (s,bad=false) => {$("#status").textContent=s;$("#status").style.color=bad?"#ff9eae":"#a9e2c0"};
+  const fmtSize = n => n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB";
+  function beep(type="click"){
+    if(!sound||!volume)return;
+    try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;audio ||= new C();if(audio.state==="suspended")audio.resume();
+      const p={click:[520,.045,"sine"],tab:[680,.07,"triangle"],save:[820,.11,"sine"],error:[170,.16,"square"],delete:[260,.12,"sawtooth"],success:[990,.14,"triangle"]}[type]||[520,.05,"sine"];
+      const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=p[2];o.frequency.setValueAtTime(p[0],t);g.gain.setValueAtTime(volume*.16,t);g.gain.exponentialRampToValueAtTime(.0001,t+p[1]);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+p[1]);
+    }catch(_){}
+  }
+  function refresh(){
+    const ks=allKeys(),total=ks.reduce((n,k)=>n+k.length+(raw(k)||"").length,0);
+    $("#count").textContent=ks.length;$("#size").textContent=fmtSize(total*2);$("#chosen").textContent=selected?"1":"—";
+    $("#summary").textContent=ks.length?ks.slice(0,14).join(" · ")+(ks.length>14?" · …":""):"No LocalStorage keys found yet.";
+    const list=$("#keys");list.replaceChildren();const q=$("#search").value.toLowerCase();
+    ks.filter(k=>k.toLowerCase().includes(q)).forEach(k=>{const b=document.createElement("button");b.className="key"+(k===selected?" sel":"");b.textContent=k+"  ·  "+fmtSize((raw(k)||"").length*2);b.onclick=()=>select(k);list.append(b)});
+    const pick=$("#pick"),old=pick.value;pick.replaceChildren(new Option("Choose a key…",""));ks.forEach(k=>pick.add(new Option(k,k)));if(ks.includes(old))pick.value=old;
+    if(selected&&!ks.includes(selected))selected=null;if(selected)showSelected();
+  }
+  function select(k){selected=k;$("#pick").value=k;showSelected();refresh();beep()}
+  function showSelected(){const v=raw(selected);$("#keytitle").textContent=selected||"Choose a key";$("#meta").textContent=v===null?"Key missing":fmtSize(v.length*2)+" · "+v.length+" characters · "+(parsed(v).ok?"JSON":"text");$("#value").value=v??"";$("#value").disabled=v===null;["savevalue","delkey","copy"].forEach(id=>$("#"+id).disabled=v===null)}
+  function tab(name){$$("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));$$("[data-view]").forEach(v=>v.classList.toggle("active",v.dataset.view===name));beep("tab")}
+  function exportData(){const data={};allKeys().forEach(k=>data[k]=raw(k));const obj={format:"egg-warp-backup",version:1,origin:location.origin,exportedAt:new Date().toISOString(),data};const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="egg-warp-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);status("Backup downloaded");beep("success")}
+  async function act(action){
+    try{
+      switch(action){
+        case "refresh":refresh();status("Storage refreshed");beep();break;
+        case "new":{const k=prompt("New key name:");if(k===null)break;if(!k.trim())throw Error("Key name cannot be empty.");if(raw(k)!==null&&!confirm("Replace existing key with an empty value?"))break;localStorage.setItem(k,"");select(k);tab("browse");status("Created "+k);beep("success");break}
+        case "savevalue":if(!selected)throw Error("Choose a key first.");localStorage.setItem(selected,$("#value").value);refresh();showSelected();status("Saved "+selected);beep("save");break;
+        case "delete":if(!selected)throw Error("Choose a key first.");if(!confirm("Permanently delete "+selected+"?"))break;localStorage.removeItem(selected);selected=null;refresh();showSelected();status("Key deleted");beep("delete");break;
+        case "copy":await navigator.clipboard.writeText(raw(selected)||"");status("Copied value");beep("success");break;
+        case "load":{const k=$("#pick").value;if(!k)throw Error("Choose a key.");const p=parsed(raw(k));if(!p.ok)throw Error("That value is not valid JSON. Edit it in Storage browser.");$("#json").value=JSON.stringify(p.value,null,2);$("#jsonstatus").textContent="Loaded "+k;beep();break}
+        case "validate":case "format":{const p=parsed($("#json").value);if(!p.ok)throw p.error;if(action==="format")$("#json").value=JSON.stringify(p.value,null,2);$("#jsonstatus").textContent="Valid JSON ✓";beep("success");break}
+        case "savejson":{const k=$("#pick").value;if(!k)throw Error("Choose a key.");const p=parsed($("#json").value);if(!p.ok)throw p.error;localStorage.setItem(k,JSON.stringify(p.value));selected=k;refresh();tab("browse");status("Saved JSON to "+k);beep("save");break}
+        case "export":exportData();break;
+        case "import":{const f=$("#file").files[0];if(!f)throw Error("Choose a backup file.");const obj=JSON.parse(await f.text()),data=obj.data||obj;if(!data||typeof data!=="object"||Array.isArray(data))throw Error("Backup format is not recognised.");const entries=Object.entries(data);if(!entries.length||entries.some(([k,v])=>typeof v!=="string"))throw Error("Backup must contain string key/value pairs.");if(!confirm("Import "+entries.length+" keys? Matching keys will be overwritten."))break;entries.forEach(([k,v])=>localStorage.setItem(k,v));refresh();status("Imported "+entries.length+" keys");beep("success");break}
+        case "test":beep("success");status("Sound test");break;
+        case "position":host.style.left="auto";host.style.right="16px";host.style.top="16px";status("Position reset");beep();break;
+      }
+    }catch(e){status(e.message||String(e),true);$("#jsonstatus").textContent=e.message||String(e);beep("error");alert(e.message||String(e))}
+  }
+  $$(".tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+  $$("[data-go]").forEach(b=>b.onclick=()=>tab(b.dataset.go));
+  $$("[data-action]").forEach(b=>b.addEventListener("click",()=>act(b.dataset.action)));
+  $("#search").addEventListener("input",refresh);
+  $("#sound").onchange=e=>{sound=e.target.checked;if(sound)beep("success")};
+  $("#volume").oninput=e=>volume=Number(e.target.value)/100;
+  $("#min").onclick=()=>{$("#body").classList.toggle("hidden");$("nav").classList.toggle("hidden");$(".panel").style.height=$("#body").classList.contains("hidden")?"auto":"";beep()};
+  $("#close").onclick=()=>{beep();host.remove()};
+  $("#drag").addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const r=host.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};$("#drag").setPointerCapture(e.pointerId)});
+  $("#drag").addEventListener("pointermove",e=>{if(!drag)return;host.style.left=Math.max(0,e.clientX-drag.x)+"px";host.style.top=Math.max(0,e.clientY-drag.y)+"px";host.style.right="auto"});
+  $("#drag").addEventListener("pointerup",()=>drag=null);$("#drag").addEventListener("pointercancel",()=>drag=null);
+  refresh();status("Connected to "+location.hostname);
+})();
