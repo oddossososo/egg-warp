@@ -63,7 +63,7 @@
 <section class="view" data-view="compare"><h2>🔎 Save comparison</h2><p>Capture two snapshots, then compare added, removed and changed save keys.</p><div class="tools"><button data-action="snapA">Capture A</button><button data-action="snapB">Capture B</button><button class="primary" data-action="compare">Compare</button></div><div id="compareResult" class="card">No snapshots yet.</div></section>
 <section class="view" data-view="presets"><h2>✨ Presets</h2><p>Save and reload your favourite control settings.</p><input id="presetName" placeholder="Preset name"><div class="tools"><button class="primary" data-action="savePreset">Save preset</button><button data-action="showPresets">Refresh</button></div><div id="presets" class="list"></div></section>
 <section class="view" data-view="tools"><h2>🧰 Tools</h2><div class="card"><h3>Egg size calculator</h3><label>Current size</label><input id="calcA" type="number" value="1" min="0.00001"><label>Target size</label><input id="calcB" type="number" value="1000" min="0"><button data-action="calc">Calculate</button><div id="calcResult" class="notice">Enter values and calculate.</div></div><div class="card" style="margin-top:10px"><h3>Save validator</h3><button class="primary" data-action="validate">Validate all JSON saves</button><div id="validateResult" class="muted">Not checked yet.</div></div><div class="card" style="margin-top:10px"><h3>Bulk pet editor</h3><label>Pet scale</label><input id="bulkScale" type="number" value="10" min="0.1" step="any"><button data-action="bulkPets">Apply to all pets</button></div></section>      <section class="view" data-view="settings"><h2>⚙️ Sounds & settings</h2><div class="card"><h3>Button sounds 🔊</h3><p>Turn the little sounds on or off and choose how loud they are.</p><label><input id="sound" type="checkbox" checked style="width:auto"> Play sounds</label><label>Volume</label><input id="volume" type="range" min="0" max="100" value="25"><div class="tools"><button data-action="test">Try the sound</button></div></div><div class="card" style="margin-top:12px"><h3>Egg Warp window</h3><div class="tools"><button data-action="refresh">Update saved data</button><button data-action="position">Move window back</button></div></div><div class="card" style="margin-top:12px"><h3>Appearance</h3><select id="theme"><option value="dark">Dark purple</option><option value="light">Light</option></select></div><div class="card" style="margin-top:12px"><h3>Automatic backup</h3><label><input id="autoBackup" type="checkbox" checked style="width:auto"> Backup every 5 minutes</label></div><div class="card" style="margin-top:12px"><h3>Undo / redo</h3><div class="tools"><button data-action="undo">↶ Undo</button><button data-action="redo">↷ Redo</button></div><div id="historyInfo" class="muted">No tracked edits.</div></div><div class="notice">🔒 Your saved data stays in this browser on this device. Egg Warp does not send it to a server.</div></section>
-      <section class="view" data-view="account"><h2>☁️ Egg Warp account & cloud saves</h2><p>Create an account to keep a copy of your game save online. Guest mode still works without signing in.</p><div class="card"><div id="cloudUser" class="notice">Guest mode · Not signed in</div><label>Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="you@example.com"><label>Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters"><div class="tools"><button class="primary" data-cloud-action="signup">Create account</button><button data-cloud-action="signin">Log in</button><button data-cloud-action="signout">Log out</button></div><div class="tools"><button class="primary" data-cloud-action="push">Upload this device's save</button><button data-cloud-action="pull">Restore cloud save to this device</button></div><div id="cloudStatus" class="notice">Cloud saves are private to your signed-in account.</div></div><div class="notice warn">Your game save is uploaded only when you press Upload. Never share your password. Admin tools are not enabled yet.</div></section>
+      <section class="view" data-view="account"><h2>☁️ Egg Warp account & cloud saves</h2><p>Create an account to keep a copy of your game save online. Guest mode still works without signing in.</p><div class="card"><div id="cloudUser" class="notice">Guest mode · Not signed in</div><label>Username</label><input id="cloudUsername" type="text" autocomplete="username" maxlength="20" placeholder="Choose a username"><label>Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters"><div class="tools"><button class="primary" data-cloud-action="signup">Create account</button><button data-cloud-action="signin">Log in</button><button data-cloud-action="signout">Log out</button></div><div class="tools"><button class="primary" data-cloud-action="push">Upload this device's save</button><button data-cloud-action="pull">Restore cloud save to this device</button></div><div id="cloudStatus" class="notice">Cloud saves are private to your signed-in account.</div></div><div class="notice warn">Your game save is uploaded only when you press Upload. Never share your password. Admin tools are not enabled yet.</div></section>
     </main><footer class="foot" id="status">Ready · Local-only</footer>
   </section>`;
 
@@ -171,7 +171,8 @@
   }
   function renderCloudUser(){
     const el=$("#cloudUser"); if(!el)return;
-    el.textContent=cloudUser?"Signed in as "+(cloudUser.email||cloudUser.id):"Guest mode · Not signed in";
+    const username=cloudUser?.user_metadata?.username;
+    el.textContent=cloudUser?"Signed in as "+(username||"your account"):"Guest mode · Not signed in";
     const st=$("#cloudStatus"); if(st && cloudUser)st.textContent="Signed in. Your cloud save belongs to this account only.";
   }
   function cloudGameSave(){
@@ -185,15 +186,18 @@
       st.textContent="Connecting to Supabase…";
       const client=await getCloudClient();
       if(action==="signup"||action==="signin"){
-        const email=$("#cloudEmail").value.trim(),password=$("#cloudPassword").value;
-        if(!email||!password)throw Error("Enter your email and password.");
+        const username=$("#cloudUsername").value.trim().toLowerCase(),password=$("#cloudPassword").value;
+        if(!/^[a-z0-9_]{3,20}$/.test(username))throw Error("Username must be 3–20 characters: letters, numbers or underscores.");
+        if(!password)throw Error("Enter your password.");
         if(password.length<8)throw Error("Use a password with at least 8 characters.");
+        // Supabase Auth uses email/phone identifiers. A reserved .invalid address lets Egg Warp offer username-only login without collecting real email addresses.
+        const authEmail=username+"@users.eggwarp.invalid";
         const result=action==="signup"
-          ? await client.auth.signUp({email,password})
-          : await client.auth.signInWithPassword({email,password});
+          ? await client.auth.signUp({email:authEmail,password,options:{data:{username}}})
+          : await client.auth.signInWithPassword({email:authEmail,password});
         if(result.error)throw result.error;
         cloudUser=result.data.user||result.data.session?.user||null;renderCloudUser();
-        st.textContent=action==="signup"&&!result.data.session?"Account created. Check your email to confirm, then log in.":"You're signed in. Your local save is still on this device.";
+        st.textContent=action==="signup"&&!result.data.session?"Account created, but Supabase email confirmation is still enabled. The project owner must turn it off in Authentication settings; no email can be received for username accounts.":"You're signed in. Your local save is still on this device.";
       }else if(action==="signout"){
         const {error}=await client.auth.signOut();if(error)throw error;
         cloudUser=null;renderCloudUser();st.textContent="Logged out. Your local game save was not changed.";
