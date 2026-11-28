@@ -35,7 +35,7 @@
   </style>
   <section class="panel">
     <header id="drag"><div><div class="brand">🥚 EGG WARP <span class="muted">EASY MODE</span></div><div class="sub">A simple helper for your game saves</div></div><span class="grow"></span><button id="min">−</button><button id="close">×</button></header>
-    <nav><button class="active" data-tab="home">🏠 Home</button><button data-tab="daily">🎁 Daily rewards</button><button data-tab="eggs">🥚 Eggs</button><button data-tab="pets">🐾 Pets</button><button data-tab="economy">💰 Economy</button><button data-tab="achievements">🏆 Achievements</button><button data-tab="compare">🔎 Compare</button><button data-tab="presets">✨ Presets</button><button data-tab="tools">🧰 Tools</button><button data-tab="browse">📁 Save data</button><button data-tab="json">🛠️ Advanced</button><button data-tab="backup">💾 Backups</button><button data-tab="settings">⚙️ Settings</button></nav>
+    <nav><button class="active" data-tab="home">🏠 Home</button><button data-tab="daily">🎁 Daily rewards</button><button data-tab="eggs">🥚 Eggs</button><button data-tab="pets">🐾 Pets</button><button data-tab="economy">💰 Economy</button><button data-tab="achievements">🏆 Achievements</button><button data-tab="compare">🔎 Compare</button><button data-tab="presets">✨ Presets</button><button data-tab="tools">🧰 Tools</button><button data-tab="browse">📁 Save data</button><button data-tab="json">🛠️ Advanced</button><button data-tab="backup">💾 Backups</button><button data-tab="settings">⚙️ Settings</button><button data-tab="account">☁️ Account</button></nav>
     <main id="body">
       <section class="view active" data-view="home"><h2>Welcome to Egg Warp! 🥚</h2><p>Look at the game information saved by TimesTables in this browser. Egg Warp only works on this TimesTables page.</p>
         <div class="tiles"><div class="tile"><span>Storage items</span><strong id="count">0</strong></div><div class="tile"><span>Save size</span><strong id="size">0 B</strong></div><div class="tile"><span>World 2 pets</span><strong id="homePets">—</strong></div><div class="tile"><span>World 2 eggs</span><strong id="homeEggs">—</strong></div><div class="tile"><span>Selected item</span><strong id="chosen">—</strong></div></div><div class="card"><h3>Welcome to Egg Warp! 🥚</h3><p>Your game-save dashboard. Check your progress, manage pets, edit rewards and protect your save.</p><div class="actions"><button class="primary" data-go="pets">🐾 Pet manager</button><button data-go="daily">🎁 Daily rewards</button><button data-go="eggs">🥚 Egg controls</button><button data-go="compare">🔎 Compare saves</button><button data-go="presets">✨ Presets</button><button data-go="backup">💾 Backups</button></div><div id="summary" class="muted" style="margin-top:12px">Loading…</div></div><div class="grid"><div class="stat"><span>Valid JSON</span><strong id="homeValid">—</strong></div><div class="stat"><span>Invalid JSON</span><strong id="homeInvalid">—</strong></div><div class="stat"><span>Last auto-backup</span><strong id="homeBackup" style="font-size:12px">Not yet</strong></div></div><div class="card"><h3>Recent activity</h3><div id="homeActivity" class="muted">No changes yet.</div></div>
@@ -63,6 +63,7 @@
 <section class="view" data-view="compare"><h2>🔎 Save comparison</h2><p>Capture two snapshots, then compare added, removed and changed save keys.</p><div class="tools"><button data-action="snapA">Capture A</button><button data-action="snapB">Capture B</button><button class="primary" data-action="compare">Compare</button></div><div id="compareResult" class="card">No snapshots yet.</div></section>
 <section class="view" data-view="presets"><h2>✨ Presets</h2><p>Save and reload your favourite control settings.</p><input id="presetName" placeholder="Preset name"><div class="tools"><button class="primary" data-action="savePreset">Save preset</button><button data-action="showPresets">Refresh</button></div><div id="presets" class="list"></div></section>
 <section class="view" data-view="tools"><h2>🧰 Tools</h2><div class="card"><h3>Egg size calculator</h3><label>Current size</label><input id="calcA" type="number" value="1" min="0.00001"><label>Target size</label><input id="calcB" type="number" value="1000" min="0"><button data-action="calc">Calculate</button><div id="calcResult" class="notice">Enter values and calculate.</div></div><div class="card" style="margin-top:10px"><h3>Save validator</h3><button class="primary" data-action="validate">Validate all JSON saves</button><div id="validateResult" class="muted">Not checked yet.</div></div><div class="card" style="margin-top:10px"><h3>Bulk pet editor</h3><label>Pet scale</label><input id="bulkScale" type="number" value="10" min="0.1" step="any"><button data-action="bulkPets">Apply to all pets</button></div></section>      <section class="view" data-view="settings"><h2>⚙️ Sounds & settings</h2><div class="card"><h3>Button sounds 🔊</h3><p>Turn the little sounds on or off and choose how loud they are.</p><label><input id="sound" type="checkbox" checked style="width:auto"> Play sounds</label><label>Volume</label><input id="volume" type="range" min="0" max="100" value="25"><div class="tools"><button data-action="test">Try the sound</button></div></div><div class="card" style="margin-top:12px"><h3>Egg Warp window</h3><div class="tools"><button data-action="refresh">Update saved data</button><button data-action="position">Move window back</button></div></div><div class="card" style="margin-top:12px"><h3>Appearance</h3><select id="theme"><option value="dark">Dark purple</option><option value="light">Light</option></select></div><div class="card" style="margin-top:12px"><h3>Automatic backup</h3><label><input id="autoBackup" type="checkbox" checked style="width:auto"> Backup every 5 minutes</label></div><div class="card" style="margin-top:12px"><h3>Undo / redo</h3><div class="tools"><button data-action="undo">↶ Undo</button><button data-action="redo">↷ Redo</button></div><div id="historyInfo" class="muted">No tracked edits.</div></div><div class="notice">🔒 Your saved data stays in this browser on this device. Egg Warp does not send it to a server.</div></section>
+      <section class="view" data-view="account"><h2>☁️ Egg Warp account & cloud saves</h2><p>Create an account to keep a copy of your game save online. Guest mode still works without signing in.</p><div class="card"><div id="cloudUser" class="notice">Guest mode · Not signed in</div><label>Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="you@example.com"><label>Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters"><div class="tools"><button class="primary" data-cloud-action="signup">Create account</button><button data-cloud-action="signin">Log in</button><button data-cloud-action="signout">Log out</button></div><div class="tools"><button class="primary" data-cloud-action="push">Upload this device's save</button><button data-cloud-action="pull">Restore cloud save to this device</button></div><div id="cloudStatus" class="notice">Cloud saves are private to your signed-in account.</div></div><div class="notice warn">Your game save is uploaded only when you press Upload. Never share your password. Admin tools are not enabled yet.</div></section>
     </main><footer class="foot" id="status">Ready · Local-only</footer>
   </section>`;
 
@@ -153,6 +154,71 @@
       }
     }catch(e){status(e.message||String(e),true);$("#jsonstatus").textContent=e.message||String(e);beep("error");alert(e.message||String(e))}
   }
+
+  // Supabase cloud accounts and per-user save sync. Publishable key is safe for browser use; RLS protects each row.
+  const CLOUD_URL = "https://bjdwkgjepemdecxnoyyw.supabase.co";
+  const CLOUD_KEY = "sb_publishable_FdGCgSiTctAoQC15iJX2_Q_aWwfG5Nr";
+  let cloudClient = null, cloudUser = null;
+  async function getCloudClient(){
+    if(cloudClient) return cloudClient;
+    const mod = await import("https://esm.sh/@supabase/supabase-js@2.119.2");
+    cloudClient = mod.createClient(CLOUD_URL, CLOUD_KEY);
+    const {data,error}=await cloudClient.auth.getUser();
+    if(error && error.name!=="AuthSessionMissingError") throw error;
+    cloudUser=data?.user||null; renderCloudUser();
+    cloudClient.auth.onAuthStateChange((_event,session)=>{cloudUser=session?.user||null;renderCloudUser();});
+    return cloudClient;
+  }
+  function renderCloudUser(){
+    const el=$("#cloudUser"); if(!el)return;
+    el.textContent=cloudUser?"Signed in as "+(cloudUser.email||cloudUser.id):"Guest mode · Not signed in";
+    const st=$("#cloudStatus"); if(st && cloudUser)st.textContent="Signed in. Your cloud save belongs to this account only.";
+  }
+  function cloudGameSave(){
+    const data={};
+    allKeys().filter(k=>!INTERNAL(k)&&!k.startsWith("sb-")).forEach(k=>{const v=raw(k);if(v!==null)data[k]=v;});
+    return data;
+  }
+  async function cloudAction(action){
+    const st=$("#cloudStatus");
+    try{
+      st.textContent="Connecting to Supabase…";
+      const client=await getCloudClient();
+      if(action==="signup"||action==="signin"){
+        const email=$("#cloudEmail").value.trim(),password=$("#cloudPassword").value;
+        if(!email||!password)throw Error("Enter your email and password.");
+        if(password.length<8)throw Error("Use a password with at least 8 characters.");
+        const result=action==="signup"
+          ? await client.auth.signUp({email,password})
+          : await client.auth.signInWithPassword({email,password});
+        if(result.error)throw result.error;
+        cloudUser=result.data.user||result.data.session?.user||null;renderCloudUser();
+        st.textContent=action==="signup"&&!result.data.session?"Account created. Check your email to confirm, then log in.":"You're signed in. Your local save is still on this device.";
+      }else if(action==="signout"){
+        const {error}=await client.auth.signOut();if(error)throw error;
+        cloudUser=null;renderCloudUser();st.textContent="Logged out. Your local game save was not changed.";
+      }else{
+        if(!cloudUser){const {data,error}=await client.auth.getUser();if(error||!data.user)throw Error("Log in first.");cloudUser=data.user;renderCloudUser();}
+        if(action==="push"){
+          const save=cloudGameSave();
+          const {error}=await client.from("egg_warp_saves").upsert({user_id:cloudUser.id,save_data:save,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+          if(error)throw error;
+          st.textContent="Uploaded "+Object.keys(save).length+" save items to your private cloud account.";
+        }else if(action==="pull"){
+          const {data,error}=await client.from("egg_warp_saves").select("save_data,updated_at").eq("user_id",cloudUser.id).maybeSingle();
+          if(error)throw error;if(!data)throw Error("No cloud save found yet. Upload this device's save first.");
+          const save=data.save_data;
+          if(!save||typeof save!=="object"||Array.isArray(save)||Object.values(save).some(v=>typeof v!=="string"))throw Error("The cloud save format is invalid; nothing was changed.");
+          if(!confirm("Restore "+Object.keys(save).length+" cloud save items onto this device? Matching local items will be replaced. Make a backup first."))return;
+          Object.entries(save).forEach(([k,v])=>{if(!INTERNAL(k)&&!k.startsWith("sb-"))nativeSet(k,v);});
+          refresh();updateOP();drawPets();updateBuff();
+          st.textContent="Restored "+Object.keys(save).length+" items from cloud backup ("+new Date(data.updated_at).toLocaleString()+").";
+        }
+      }
+    }catch(err){st.textContent=err?.message||String(err);}
+  }
+  root.addEventListener("click",e=>{const b=e.target.closest("[data-cloud-action]");if(b){cloudAction(b.dataset.cloudAction);}});
+
   root.addEventListener("click", e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.dataset.action&&["snapA","snapB","compare","scan","validate","calc","savePreset","showPresets","selectedPets","bulkPets","undo","redo"].includes(b.dataset.action)){try{extraAction(b.dataset.action)}catch(err){status(err.message,true);alert(err.message)}return;}if(b.dataset.multiplier){$("#adminBuffMultiplier").value=b.dataset.multiplier;localStorage.setItem("eggWarpAdminBuffMultiplierChoiceV1",b.dataset.multiplier);status("Multiplier set to "+b.dataset.multiplier+"x");beep();}else if(b.dataset.tab)tab(b.dataset.tab);else if(b.dataset.go)tab(b.dataset.go);else if(b.dataset.action)act(b.dataset.action);});
   $("#search").addEventListener("input",refresh);$("#petSearch").addEventListener("input",drawPets);$("#theme").addEventListener("change",e=>{nativeSet("eggWarpThemeV1",e.target.value);$(".panel").classList.toggle("lightmode",e.target.value==="light")});$("#autoBackup").checked=raw("eggWarpAutoBackupEnabledV1")!=="false";$("#autoBackup").addEventListener("change",e=>nativeSet("eggWarpAutoBackupEnabledV1",String(e.target.checked)));
   $("#sound").onchange=e=>{sound=e.target.checked;if(sound)beep("success")};
