@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Egg Warp - Easy Mode
 // @namespace    https://github.com/oddossososo/egg-warp
-// @version      1.3.0
+// @version      1.4.0
 // @description  A simple helper with separate tabs for each tool.
 // @match        https://www.timestables.com/3x3-eggs.html*
 // @run-at       document-idle
@@ -30,6 +30,7 @@
   input,textarea,select{width:100%;font:inherit;color:#f0f1f8;background:#0c0f18;border:1px solid #3a3e53;border-radius:8px;padding:9px}textarea{min-height:220px;resize:vertical;font:12px/1.5 ui-monospace,monospace}
   .list{max-height:420px;overflow:auto;border:1px solid #30364c;border-radius:9px;margin-top:8px}.key{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;border-bottom:1px solid #292e40;overflow-wrap:anywhere}.key.sel{background:#30254b}
   .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.tile{background:#202438;border:1px solid #3a4055;border-radius:10px;padding:12px}.tile strong{display:block;font-size:21px}.tile span{font-size:11px;color:#aeb4c7}.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.table{width:100%;border-collapse:collapse}.table td,.table th{text-align:left;padding:8px;border-bottom:1px solid #34384d}.panel.lightmode{background:#f5f2fb;color:#222}.panel.lightmode .card,.panel.lightmode .stat{background:#fff;color:#222}.panel.lightmode input,.panel.lightmode textarea,.panel.lightmode select{background:#fff;color:#222}
+  .panel.minimized{display:none!important}.restore-launcher{width:50px;height:50px;padding:0;border-radius:14px;background:linear-gradient(145deg,#6744ad,#2c1d49);border:2px solid #b89aef;box-shadow:0 8px 28px #0009;font-size:25px;display:flex;align-items:center;justify-content:center;cursor:pointer}.restore-launcher.hidden{display:none!important}
   .notice{padding:10px;border-radius:9px;background:#29233d;border:1px solid #514071;color:#d8cafa;margin:10px 0}.warn{background:#38252b;border-color:#70414c;color:#ffd8df}.foot{padding:8px 12px;border-top:1px solid #303347;color:#9ca2b5;font-size:10px}.hidden{display:none!important}
   @media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr)}.split{grid-template-columns:1fr}.list{max-height:180px}}
   </style>
@@ -65,7 +66,7 @@
 <section class="view" data-view="tools"><h2>🧰 Tools</h2><div class="card"><h3>Egg size calculator</h3><label>Current size</label><input id="calcA" type="number" value="1" min="0.00001"><label>Target size</label><input id="calcB" type="number" value="1000" min="0"><button data-action="calc">Calculate</button><div id="calcResult" class="notice">Enter values and calculate.</div></div><div class="card" style="margin-top:10px"><h3>Save validator</h3><button class="primary" data-action="validate">Validate all JSON saves</button><div id="validateResult" class="muted">Not checked yet.</div></div><div class="card" style="margin-top:10px"><h3>Bulk pet editor</h3><label>Pet scale</label><input id="bulkScale" type="number" value="10" min="0.1" step="any"><button data-action="bulkPets">Apply to all pets</button></div></section>      <section class="view" data-view="settings"><h2>⚙️ Sounds & settings</h2><div class="card"><h3>Button sounds 🔊</h3><p>Turn the little sounds on or off and choose how loud they are.</p><label><input id="sound" type="checkbox" checked style="width:auto"> Play sounds</label><label>Volume</label><input id="volume" type="range" min="0" max="100" value="25"><div class="tools"><button data-action="test">Try the sound</button></div></div><div class="card" style="margin-top:12px"><h3>Egg Warp window</h3><div class="tools"><button data-action="refresh">Update saved data</button><button data-action="position">Move window back</button></div></div><div class="card" style="margin-top:12px"><h3>Appearance</h3><select id="theme"><option value="dark">Dark purple</option><option value="light">Light</option></select></div><div class="card" style="margin-top:12px"><h3>Automatic backup</h3><label><input id="autoBackup" type="checkbox" checked style="width:auto"> Backup every 5 minutes</label></div><div class="card" style="margin-top:12px"><h3>Undo / redo</h3><div class="tools"><button data-action="undo">↶ Undo</button><button data-action="redo">↷ Redo</button></div><div id="historyInfo" class="muted">No tracked edits.</div></div><div class="notice">🔒 Your saved data stays in this browser on this device. Egg Warp does not send it to a server.</div></section>
       <section class="view" data-view="account"><h2>☁️ Egg Warp account & cloud saves</h2><p>Create an account to keep a copy of your game save online. Guest mode still works without signing in.</p><div class="card"><div id="cloudUser" class="notice">Guest mode · Not signed in</div><label>Username</label><input id="cloudUsername" type="text" autocomplete="username" maxlength="20" placeholder="Choose a username"><label>Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters"><div class="tools"><button class="primary" data-cloud-action="signup">Create account</button><button data-cloud-action="signin">Log in</button><button data-cloud-action="signout">Log out</button></div><div class="tools"><button class="primary" data-cloud-action="push">Upload this device's save</button><button data-cloud-action="pull">Restore cloud save to this device</button></div><div id="cloudStatus" class="notice">Cloud saves are private to your signed-in account.</div></div><div class="notice warn">Emergency backups save locally first, then sync when online and signed in. Never share your password.</div></section>
     </main><footer class="foot" id="status">Ready · Local-only</footer>
-  </section>`;
+  </section><button id="restoreLauncher" class="restore-launcher hidden" title="Open Egg Warp" aria-label="Open Egg Warp">🥚</button>`;
 
   const $ = s => root.querySelector(s); const $$ = s => [...root.querySelectorAll(s)];
   const INTERNAL=k=>k.startsWith("eggWarp");
@@ -303,7 +304,16 @@
   $("#search").addEventListener("input",refresh);$("#petSearch").addEventListener("input",drawPets);$("#theme").addEventListener("change",e=>{nativeSet("eggWarpThemeV1",e.target.value);$(".panel").classList.toggle("lightmode",e.target.value==="light")});$("#autoBackup").checked=raw("eggWarpAutoBackupEnabledV1")!=="false";$("#autoBackup").addEventListener("change",e=>nativeSet("eggWarpAutoBackupEnabledV1",String(e.target.checked)));
   $("#sound").onchange=e=>{sound=e.target.checked;if(sound)beep("success")};
   $("#volume").oninput=e=>volume=Number(e.target.value)/100;
-  $("#min").onclick=()=>{$("#body").classList.toggle("hidden");$("nav").classList.toggle("hidden");$(".panel").style.height=$("#body").classList.contains("hidden")?"auto":"";beep()};
+  function setMinimized(value){
+    nativeSet("eggWarpMinimizedV1",value?"true":"false");
+    $(".panel").classList.toggle("minimized",value);
+    $("#restoreLauncher").classList.toggle("hidden",!value);
+    $("#min").textContent=value?"□":"−";
+    if(value){$("#restoreLauncher").focus?.();}
+    beep();
+  }
+  $("#min").onclick=()=>setMinimized(true);
+  $("#restoreLauncher").onclick=()=>setMinimized(false);
   $("#close").onclick=()=>{beep();host.remove()};
   $("#drag").addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const r=host.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};$("#drag").setPointerCapture(e.pointerId)});
   $("#drag").addEventListener("pointermove",e=>{if(!drag)return;host.style.left=Math.max(0,e.clientX-drag.x)+"px";host.style.top=Math.max(0,e.clientY-drag.y)+"px";host.style.right="auto"});
@@ -312,5 +322,6 @@
   $("#adminBuffMultiplier").addEventListener("input",()=>{const n=Number($("#adminBuffMultiplier").value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000000)localStorage.setItem("eggWarpAdminBuffMultiplierChoiceV1",String(n));});
   const savedBuffConfig=parsed(raw("eggWarpAdminBuffConfigV1")||"");if(savedBuffConfig.ok&&savedBuffConfig.value&&Number(savedBuffConfig.value.until)>Date.now()){$("#adminBuffDate").value=new Date(Number(savedBuffConfig.value.until)).toLocaleDateString("en-CA");}
   updateOP();drawPets();renderPresets();renderExtra();validateSaves();if(raw("eggWarpThemeV1")==="light")$(".panel").classList.add("lightmode");autoBackup();setInterval(autoBackup,300000);applySavedAdminBuff();updateBuff();setInterval(()=>{applySavedAdminBuff();updateBuff();},1000);
+  setMinimized(raw("eggWarpMinimizedV1")==="true");
   refresh();status("Connected to "+location.hostname);
 })();
