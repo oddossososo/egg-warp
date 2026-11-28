@@ -186,12 +186,12 @@
       st.textContent="Connecting to Supabase…";
       const client=await getCloudClient();
       if(action==="signup"||action==="signin"){
-        const username=$("#cloudUsername").value.trim().toLowerCase(),password=$("#cloudPassword").value;
-        if(!/^[a-z0-9_]{3,20}$/.test(username))throw Error("Username must be 3–20 characters: letters, numbers or underscores.");
+        const username=$("#cloudUsername").value.trim().toLowerCase().replace(/\\s+/g," "),password=$("#cloudPassword").value;
+        if(!/^[a-z0-9_]+(?: [a-z0-9_]+)*$/.test(username)||username.length<3||username.length>20)throw Error("Username must be 3–20 characters: letters, numbers, underscores or spaces between words.");
         if(!password)throw Error("Enter your password.");
         if(password.length<8)throw Error("Use a password with at least 8 characters.");
         // Supabase requires an internal identifier for password login. This reserved .invalid identifier is generated from the username; no real address is collected.
-        const authIdentifier=username+"@users.eggwarp.invalid";
+        const authIdentifier=username.replace(/ /g,".space.")+"@users.eggwarp.invalid";
         const result=action==="signup"
           ? await client.auth.signUp({email:authIdentifier,password,options:{data:{username}}})
           : await client.auth.signInWithPassword({email:authIdentifier,password});
