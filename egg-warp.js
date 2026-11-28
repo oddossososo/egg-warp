@@ -106,7 +106,7 @@
       const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=p[2];o.frequency.setValueAtTime(p[0],t);g.gain.setValueAtTime(volume*.16,t);g.gain.exponentialRampToValueAtTime(.0001,t+p[1]);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+p[1]);
     }catch(_){}
   }
-  function updateOP(){try{const s=JSON.parse(raw("stealAnEggWorld2ProgressV1")||"null");$("#opPets").textContent=s?(s.pets||[]).length:"—";$("#opGrowing").textContent=s?(s.growingEggs||[]).length:"—";$("#opSecured").textContent=s?(s.securedEggs||[]).length:"—"}catch(_){}} 
+  function updateOP(){try{const s=JSON.parse(raw("stealAnEggWorld2ProgressV1")||"null");$("#opPets").textContent=s?(s.pets||[]).length:"—";$("#opGrowing").textContent=s?(s.growingEggs||[]).length:"—";$("#opSecured").textContent=s?(s.securedEggs||[]).length:"—";$("#homePets").textContent=s?(s.pets||[]).length:"—";$("#homeEggs").textContent=s?((s.growingEggs||[]).length+(s.securedEggs||[]).length):"—"}catch(_){$("#homePets").textContent="—";$("#homeEggs").textContent="—"}} 
   function applySavedAdminBuff(){
     const cfg=parsed(raw("eggWarpAdminBuffConfigV1")||"");if(!cfg.ok||!cfg.value)return;
     const multiplier=Number(cfg.value.multiplier),until=Number(cfg.value.until);
