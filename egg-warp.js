@@ -56,8 +56,8 @@
         <div class="notice warn">⚠️ Changes are local save edits, not real server-side admin powers. The game may overwrite them.</div>
       </section>
       <section class="view" data-view="daily"><h2>🎁 Daily rewards</h2><p>Change your daily reward multiplier or choose a reward day. These settings edit the daily reward save in this browser.</p>
-        <div class="card" style="margin-top:10px"><h3>👑 Admin buff</h3><p>Choose a multiplier and the last day you want it to be active. Egg Warp will read and update <b>stealAnEggDailyRewardsV2</b> in your browser storage.</p><label>Daily multiplier (x)</label><input id="adminBuffMultiplier" type="number" min="1" max="1000000000" step="1" value="2500" placeholder="Type any whole number"><div class="tools"><span class="muted">Quick pick:</span><button type="button" data-multiplier="100">100x</button><button type="button" data-multiplier="500">500x</button><button type="button" data-multiplier="1000">1,000x</button><button type="button" data-multiplier="2500">2,500x</button><button type="button" data-multiplier="5000">5,000x</button><button type="button" data-multiplier="10000">10,000x</button></div><p class="muted">You can also type your own whole number, up to 1,000,000,000.</p><div class="notice warn">⚠️ Custom multiplier values are experimental and may not work. The game may ignore, reset, or limit values other than 2500x.</div><div class="divider"></div><h3>🎁 Daily reward day</h3><p>Choose which daily reward day to set. This also resets the next-claim timer to 0.</p><label>Reward day number</label><input id="adminRewardDay" type="number" min="1" max="25" step="1" value="1"><div class="tools"><button class="primary" data-action="setrewardday">Set reward day &amp; reset next claim</button></div><label>Keep the buff until (your local date)</label><input id="adminBuffDate" type="date"><div class="tools"><button class="primary" data-action="adminbuff">Turn on selected multiplier</button><button data-action="adminbuffrestore">Undo / restore old daily rewards</button><button data-action="adminbuffread">Read saved buff</button></div><div id="buffStatus" class="notice">Checking daily reward save…</div><p class="muted">The end date is included through 11:59:59 PM. This changes the local multiplier save fields; it does not grant real server-side admin permissions.</p></div>
-        <div class="notice warn">⚠️ This changes local save fields only. It does not grant real server-side admin permissions, and the game may overwrite local changes.</div>
+        <div id="ownerAdminPanel" class="card hidden" style="margin-top:10px"><h3>👑 Owner controls</h3><p>Choose a multiplier and the last day you want it to be active. Egg Warp will read and update <b>stealAnEggDailyRewardsV2</b> in your browser storage.</p><label>Daily multiplier (x)</label><input id="adminBuffMultiplier" type="number" min="1" max="1000000000" step="1" value="2500" placeholder="Type any whole number"><div class="tools"><span class="muted">Quick pick:</span><button type="button" data-multiplier="100">100x</button><button type="button" data-multiplier="500">500x</button><button type="button" data-multiplier="1000">1,000x</button><button type="button" data-multiplier="2500">2,500x</button><button type="button" data-multiplier="5000">5,000x</button><button type="button" data-multiplier="10000">10,000x</button></div><p class="muted">You can also type your own whole number, up to 1,000,000,000.</p><div class="notice warn">⚠️ Custom multiplier values are experimental and may not work. The game may ignore, reset, or limit values other than 2500x.</div><div class="divider"></div><h3>🎁 Daily reward day</h3><p>Choose which daily reward day to set. This also resets the next-claim timer to 0.</p><label>Reward day number</label><input id="adminRewardDay" type="number" min="1" max="25" step="1" value="1"><div class="tools"><button class="primary" data-action="setrewardday">Set reward day &amp; reset next claim</button></div><label>Keep the buff until (your local date)</label><input id="adminBuffDate" type="date"><div class="tools"><button class="primary" data-action="adminbuff">Turn on selected multiplier</button><button data-action="adminbuffrestore">Undo / restore old daily rewards</button><button data-action="adminbuffread">Read saved buff</button></div><div id="buffStatus" class="notice">Checking daily reward save…</div><p class="muted">The end date is included through 11:59:59 PM. This changes the local multiplier save fields; it does not grant real server-side admin permissions.</p></div>
+        <div id="ownerAdminLocked" class="notice">🔒 Owner controls are hidden. Sign in to the Egg Warp owner account to unlock them.</div><div class="notice warn">⚠️ These tools edit local game save fields only; they do not grant server-side permissions in TimesTables.</div>
       </section>
 <section class="view" data-view="achievements"><h2>🏆 Achievements & unlocks</h2><p>Find local save keys that appear to contain achievement or unlock data. Egg Warp will not guess the game's achievement format.</p><button data-action="scan">Scan save keys</button><div id="achievements" class="card" style="margin-top:10px">Not scanned yet.</div></section>
 <section class="view" data-view="compare"><h2>🔎 Save comparison</h2><p>Capture two snapshots, then compare added, removed and changed save keys.</p><div class="tools"><button data-action="snapA">Capture A</button><button data-action="snapB">Capture B</button><button class="primary" data-action="compare">Compare</button></div><div id="compareResult" class="card">No snapshots yet.</div></section>
@@ -131,6 +131,7 @@
   function exportData(){const data={};allKeys().forEach(k=>data[k]=raw(k));const obj={format:"egg-warp-backup",version:1,origin:location.origin,exportedAt:new Date().toISOString(),data};const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="egg-warp-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);status("Backup downloaded");beep("success")}
   async function act(action){
     try{
+      if(["adminbuff","setrewardday","adminbuffread","adminbuffrestore"].includes(action)&&!isOwner())throw Error("Owner permissions required. Sign in to the registered Egg Warp owner account.");
       switch(action){
         case "refresh":refresh();status("Storage refreshed");beep();break;
         case "new":{const k=prompt("What should the new item's name be?");if(k===null)break;if(!k.trim())throw Error("Please type a name first.");if(raw(k)!==null&&!confirm("That item already exists. Replace it with an empty one?"))break;localStorage.setItem(k,"");select(k);tab("browse");status("Created "+k);beep("success");break}
@@ -158,7 +159,9 @@
   // Supabase cloud accounts and per-user save sync. Publishable key is safe for browser use; RLS protects each row.
   const CLOUD_URL = "https://bjdwkgjepemdecxnoyyw.supabase.co";
   const CLOUD_KEY = "sb_publishable_FdGCgSiTctAoQC15iJX2_Q_aWwfG5Nr";
+  const OWNER_UID = "6ab7f68d-1980-4ded-8ffe-c0a614b2ee8f";
   let cloudClient = null, cloudUser = null;
+  const isOwner = () => !!cloudUser && cloudUser.id === OWNER_UID;
   async function getCloudClient(){
     if(cloudClient) return cloudClient;
     const mod = await import("https://esm.sh/@supabase/supabase-js@2.119.2");
@@ -172,8 +175,12 @@
   function renderCloudUser(){
     const el=$("#cloudUser"); if(!el)return;
     const username=cloudUser?.user_metadata?.username;
-    el.textContent=cloudUser?"Signed in as "+(username||"your account"):"Guest mode · Not signed in";
-    const st=$("#cloudStatus"); if(st && cloudUser)st.textContent="Signed in. Your cloud save belongs to this account only.";
+    const owner=isOwner();
+    el.textContent=cloudUser?"Signed in as "+(username||"your account")+(owner?" · 👑 OWNER":""):"Guest mode · Not signed in";
+    const ownerPanel=$("#ownerAdminPanel"),locked=$("#ownerAdminLocked");
+    if(ownerPanel)ownerPanel.classList.toggle("hidden",!owner);
+    if(locked)locked.classList.toggle("hidden",owner);
+    const st=$("#cloudStatus"); if(st && cloudUser)st.textContent=owner?"👑 Owner account verified. Owner controls unlocked.":"Signed in. Your cloud save belongs to this account only.";
   }
   function cloudGameSave(){
     const data={};
