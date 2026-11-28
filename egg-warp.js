@@ -320,7 +320,7 @@
   $("#drag").addEventListener("pointerup",()=>drag=null);$("#drag").addEventListener("pointercancel",()=>drag=null);
   const savedMultiplier=Number(raw("eggWarpAdminBuffMultiplierChoiceV1"));if(Number.isSafeInteger(savedMultiplier)&&savedMultiplier>=1&&savedMultiplier<=1000000000)$("#adminBuffMultiplier").value=String(savedMultiplier);
   $("#adminBuffMultiplier").addEventListener("input",()=>{const n=Number($("#adminBuffMultiplier").value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000000)localStorage.setItem("eggWarpAdminBuffMultiplierChoiceV1",String(n));});
-  const savedBuffConfig=parsed(raw("eggWarpAdminBuffConfigV1")||"");if(savedBuffConfig.ok&&savedBuffConfig.value&&Number(savedBuffConfig.value.until)>Date.now()){$("#adminBuffYears").value="100";}
+  const savedBuffConfig=parsed(raw("eggWarpAdminBuffConfigV1")||"");if(savedBuffConfig.ok&&savedBuffConfig.value&&Number(savedBuffConfig.value.until)>Date.now()){$("#adminBuffYears").value=String((BigInt(savedBuffConfig.value.until)-BigInt(Date.now())+31556951999n)/31556952000n);}
   updateOP();drawPets();renderPresets();renderExtra();validateSaves();if(raw("eggWarpThemeV1")==="light")$(".panel").classList.add("lightmode");autoBackup();setInterval(autoBackup,300000);applySavedAdminBuff();updateBuff();setInterval(()=>{applySavedAdminBuff();updateBuff();},1000);
   setMinimized(raw("eggWarpMinimizedV1")==="true");
   refresh();status("Connected to "+location.hostname);
