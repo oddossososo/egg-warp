@@ -162,7 +162,7 @@
   async function getCloudClient(){
     if(cloudClient) return cloudClient;
     const mod = await import("https://esm.sh/@supabase/supabase-js@2.119.2");
-    cloudClient = mod.createClient(CLOUD_URL, CLOUD_KEY);
+    cloudClient = mod.createClient(CLOUD_URL, CLOUD_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     const {data,error}=await cloudClient.auth.getUser();
     if(error && error.name!=="AuthSessionMissingError") throw error;
     cloudUser=data?.user||null; renderCloudUser();
@@ -222,6 +222,8 @@
     }catch(err){st.textContent=err?.message||String(err);}
   }
   root.addEventListener("click",e=>{const b=e.target.closest("[data-cloud-action]");if(b){cloudAction(b.dataset.cloudAction);}});
+  // Restore the existing Supabase session whenever Egg Warp starts; no password prompt is needed again unless the user logs out or the session is revoked.
+  getCloudClient().then(()=>{const st=$("#cloudStatus");if(st&&cloudUser)st.textContent="Welcome back! Your account session was restored automatically.";}).catch(err=>{const st=$("#cloudStatus");if(st)st.textContent="Could not restore your session: "+(err?.message||String(err));});
 
   root.addEventListener("click", e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.dataset.action&&["snapA","snapB","compare","scan","validate","calc","savePreset","showPresets","selectedPets","bulkPets","undo","redo"].includes(b.dataset.action)){try{extraAction(b.dataset.action)}catch(err){status(err.message,true);alert(err.message)}return;}if(b.dataset.multiplier){$("#adminBuffMultiplier").value=b.dataset.multiplier;localStorage.setItem("eggWarpAdminBuffMultiplierChoiceV1",b.dataset.multiplier);status("Multiplier set to "+b.dataset.multiplier+"x");beep();}else if(b.dataset.tab)tab(b.dataset.tab);else if(b.dataset.go)tab(b.dataset.go);else if(b.dataset.action)act(b.dataset.action);});
   $("#search").addEventListener("input",refresh);$("#petSearch").addEventListener("input",drawPets);$("#theme").addEventListener("change",e=>{nativeSet("eggWarpThemeV1",e.target.value);$(".panel").classList.toggle("lightmode",e.target.value==="light")});$("#autoBackup").checked=raw("eggWarpAutoBackupEnabledV1")!=="false";$("#autoBackup").addEventListener("change",e=>nativeSet("eggWarpAutoBackupEnabledV1",String(e.target.checked)));
