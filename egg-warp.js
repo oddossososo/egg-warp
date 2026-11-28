@@ -39,7 +39,7 @@
     <main id="body">
       <section class="view active" data-view="home"><h2>Welcome to Egg Warp! 🥚</h2><p>Look at the game information saved by TimesTables in this browser. Egg Warp only works on this TimesTables page.</p>
         <div class="tiles"><div class="tile"><span>Storage items</span><strong id="count">0</strong></div><div class="tile"><span>Save size</span><strong id="size">0 B</strong></div><div class="tile"><span>World 2 pets</span><strong id="homePets">—</strong></div><div class="tile"><span>World 2 eggs</span><strong id="homeEggs">—</strong></div><div class="tile"><span>Selected item</span><strong id="chosen">—</strong></div></div><div class="card"><h3>Welcome to Egg Warp! 🥚</h3><p>Your game-save dashboard. Check your progress, manage pets, edit rewards and protect your save.</p><div class="actions"><button class="primary" data-go="pets">🐾 Pet manager</button><button data-go="daily">🎁 Daily rewards</button><button data-go="eggs">🥚 Egg controls</button><button data-go="compare">🔎 Compare saves</button><button data-go="presets">✨ Presets</button><button data-go="backup">💾 Backups</button></div><div id="summary" class="muted" style="margin-top:12px">Loading…</div></div><div class="grid"><div class="stat"><span>Valid JSON</span><strong id="homeValid">—</strong></div><div class="stat"><span>Invalid JSON</span><strong id="homeInvalid">—</strong></div><div class="stat"><span>Last auto-backup</span><strong id="homeBackup" style="font-size:12px">Not yet</strong></div></div><div class="card"><h3>Recent activity</h3><div id="homeActivity" class="muted">No changes yet.</div></div>
-        <div class="notice">⭐ Tip: Save a backup before changing or removing anything. A backup is like a spare copy in case you make a mistake.</div>
+        <div class="card" style="margin-top:12px"><h3>🚨 Emergency save</h3><p>Make an instant backup on this device. It works offline and uploads to your cloud account when internet is available.</p><div class="tools"><button class="primary" data-emergency-action="save">🚨 Save emergency backup</button><button class="danger" data-emergency-action="reset">🗑️ Reset game data</button></div><div id="emergencyStatus" class="notice">No emergency backup made yet.</div><div id="ownerEmergencyPanel" class="card hidden" style="margin-top:10px"><h3>👑 Owner emergency recovery</h3><p>View every player's cloud emergency backups, edit the JSON, or restore one onto this device.</p><div class="tools"><button data-emergency-action="refresh-owner">Refresh player backups</button><button class="primary" data-emergency-action="save-edit">Save edits to selected backup</button><button data-emergency-action="restore-owner">Restore selected backup here</button></div><div id="ownerEmergencyList" class="list"></div><label>Selected backup JSON</label><textarea id="ownerEmergencyEditor" spellcheck="false" placeholder="Select a backup to inspect or edit"></textarea><div id="ownerEmergencyStatus" class="muted">Owner access is checked by Supabase.</div></div></div><div class="notice">⭐ Tip: Save a backup before changing or removing anything. A backup is like a spare copy in case you make a mistake.</div>
       </section>
       <section class="view" data-view="browse"><h2>📁 Save data</h2><p>Choose a saved item on the left to look at it. Changing or removing items can affect your game, so make a backup first.</p><div class="split"><div><input id="search" placeholder="Find saved items…"><div class="tools"><button data-action="refresh">Refresh</button><button data-action="new">Add an item</button></div><div class="list" id="keys"></div></div>
         <div><h3 id="keytitle">Pick an item</h3><p id="meta" class="muted">Choose an item to see its saved information.</p><textarea id="value" disabled placeholder="Saved information appears here…"></textarea><div class="tools"><button class="primary" id="savevalue" data-action="savevalue" disabled>Save changes</button><button class="danger" id="delkey" data-action="delete" disabled>Remove item</button><button id="copy" data-action="copy" disabled>Copy text</button></div></div></div>
@@ -169,7 +169,7 @@
     const {data,error}=await cloudClient.auth.getUser();
     if(error && error.name!=="AuthSessionMissingError") throw error;
     cloudUser=data?.user||null; renderCloudUser();
-    cloudClient.auth.onAuthStateChange((_event,session)=>{cloudUser=session?.user||null;renderCloudUser();});
+    cloudClient.auth.onAuthStateChange((_event,session)=>{cloudUser=session?.user||null;renderCloudUser();if(cloudUser)syncEmergencyQueue().catch(()=>{});});
     return cloudClient;
   }
   function renderCloudUser(){
@@ -180,14 +180,80 @@
     const ownerPanel=$("#ownerAdminPanel"),locked=$("#ownerAdminLocked");
     if(ownerPanel)ownerPanel.classList.toggle("hidden",!owner);
     if(locked)locked.classList.toggle("hidden",owner);
+    const ep=$("#ownerEmergencyPanel");if(ep)ep.classList.toggle("hidden",!owner);
     const st=$("#cloudStatus"); if(st && cloudUser)st.textContent=owner?"👑 Owner account verified. Owner controls unlocked.":"Signed in. Your cloud save belongs to this account only.";
+    if(owner)loadOwnerEmergency().catch(e=>{const x=$("#ownerEmergencyStatus");if(x)x.textContent=e.message||String(e);});
   }
   function cloudGameSave(){
     const data={};
     allKeys().filter(k=>!INTERNAL(k)&&!k.startsWith("sb-")).forEach(k=>{const v=raw(k);if(v!==null)data[k]=v;});
     return data;
   }
-  async function cloudAction(action){
+  let selectedEmergencyId=null,ownerEmergencyRows=[];
+  function emergencyLocalList(){try{const x=JSON.parse(raw("eggWarpEmergencyLocalV1")||"[]");return Array.isArray(x)?x:[];}catch(_){return [];}}
+  async function makeEmergencySnapshot(){
+    const entry={localId:"local-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),created_at:new Date().toISOString(),note:"Emergency backup",save_data:cloudGameSave(),synced:false};
+    const list=emergencyLocalList();list.unshift(entry);nativeSet("eggWarpEmergencyLocalV1",JSON.stringify(list.slice(0,10)));
+    const q=(()=>{try{return JSON.parse(raw("eggWarpEmergencyQueueV1")||"[]")}catch(_){return []}})();q.unshift(entry);nativeSet("eggWarpEmergencyQueueV1",JSON.stringify(q.slice(0,10)));
+    const st=$("#emergencyStatus");if(st)st.textContent="Saved on this device ("+Object.keys(entry.save_data).length+" items). "+(navigator.onLine?"Syncing to cloud…":"Offline — will sync when you reconnect.");
+    if(navigator.onLine&&cloudUser)await syncEmergencyQueue();
+    return entry;
+  }
+  async function syncEmergencyQueue(){
+    if(!navigator.onLine||!cloudUser)return;
+    const q=(()=>{try{return JSON.parse(raw("eggWarpEmergencyQueueV1")||"[]")}catch(_){return []}})();if(!q.length)return;
+    const client=await getCloudClient(),remaining=[];
+    for(const item of q){
+      const {error}=await client.from("egg_warp_emergency_saves").insert({user_id:cloudUser.id,save_data:item.save_data,created_at:item.created_at,note:item.note||"Emergency backup"});
+      if(error){remaining.push(item);continue;}
+      const local=emergencyLocalList().map(x=>x.localId===item.localId?{...x,synced:true}:x);nativeSet("eggWarpEmergencyLocalV1",JSON.stringify(local));
+    }
+    nativeSet("eggWarpEmergencyQueueV1",JSON.stringify(remaining));
+    const st=$("#emergencyStatus");if(st)st.textContent=remaining.length?"Saved offline; "+remaining.length+" backup(s) still waiting to sync.":"Emergency backup saved locally and synced to your cloud account.";
+  }
+  async function loadOwnerEmergency(){
+    if(!isOwner())throw Error("Owner account required.");
+    const client=await getCloudClient();
+    const {data,error}=await client.from("egg_warp_emergency_saves").select("id,user_id,save_data,created_at,note").order("created_at",{ascending:false}).limit(100);
+    if(error)throw error;ownerEmergencyRows=data||[];
+    const list=$("#ownerEmergencyList");list.replaceChildren();
+    ownerEmergencyRows.forEach(row=>{const b=document.createElement("button");b.className="key"+(row.id===selectedEmergencyId?" sel":"");b.textContent=new Date(row.created_at).toLocaleString()+" · "+row.user_id+" · "+Object.keys(row.save_data||{}).length+" items";b.onclick=()=>{selectedEmergencyId=row.id;$("#ownerEmergencyEditor").value=JSON.stringify(row.save_data,null,2);$("#ownerEmergencyStatus").textContent="Selected "+row.id+" · "+(row.note||"Emergency backup");loadOwnerEmergency().catch(()=>{});};list.append(b);});
+    $("#ownerEmergencyStatus").textContent="Loaded "+ownerEmergencyRows.length+" emergency backup(s).";
+  }
+  function replaceLocalGameData(save){
+    if(!save||typeof save!=="object"||Array.isArray(save)||Object.entries(save).some(([k,v])=>typeof k!=="string"||INTERNAL(k)||k.startsWith("sb-")||typeof v!=="string"))throw Error("Backup format is invalid. No data was changed.");
+    allKeys().filter(k=>!INTERNAL(k)&&!k.startsWith("sb-")).forEach(k=>nativeDel(k));
+    Object.entries(save).forEach(([k,v])=>nativeSet(k,v));
+    refresh();updateOP();drawPets();updateBuff();validateSaves();
+  }
+  async function emergencyAction(action){
+    const st=$("#ownerEmergencyStatus");
+    if(action==="save"){await makeEmergencySnapshot();return;}
+    if(action==="reset"){
+      if(!confirm("RESET ALL GAME DATA in this browser? Egg Warp will first save an emergency backup. This cannot be undone from this button."))return;
+      await makeEmergencySnapshot();
+      allKeys().filter(k=>!INTERNAL(k)&&!k.startsWith("sb-")).forEach(k=>nativeDel(k));
+      selected=null;refresh();updateOP();drawPets();updateBuff();validateSaves();status("Game data reset. Your emergency backup is kept.");
+      return;
+    }
+    if(action==="refresh-owner"){await loadOwnerEmergency();return;}
+    if(!isOwner())throw Error("Owner account required.");
+    if(!selectedEmergencyId)throw Error("Select a player's backup first.");
+    const client=await getCloudClient(),row=ownerEmergencyRows.find(x=>x.id===selectedEmergencyId);
+    if(!row)throw Error("Selected backup is no longer loaded.");
+    if(action==="save-edit"){
+      let edited;try{edited=JSON.parse($("#ownerEmergencyEditor").value)}catch(_){throw Error("The editor must contain valid JSON.");}
+      if(!edited||typeof edited!=="object"||Array.isArray(edited)||Object.entries(edited).some(([k,v])=>INTERNAL(k)||k.startsWith("sb-")||typeof v!=="string"))throw Error("Backup must be an object with string values and no Egg Warp internal keys.");
+      const {error}=await client.from("egg_warp_emergency_saves").update({save_data:edited}).eq("id",selectedEmergencyId);if(error)throw error;
+      st.textContent="Saved your edits to the selected cloud backup.";await loadOwnerEmergency();return;
+    }
+    if(action==="restore-owner"){
+      if(!confirm("Restore this player's emergency backup onto THIS browser? It will replace the current local game data. A safety backup will be made first."))return;
+      await makeEmergencySnapshot();replaceLocalGameData(row.save_data);status("Restored selected emergency backup onto this device.");st.textContent="Backup restored here.";
+    }
+  }
+  window.addEventListener("online",()=>syncEmergencyQueue().catch(()=>{}));
+    async function cloudAction(action){
     const st=$("#cloudStatus");
     try{
       st.textContent="Connecting to Supabase…";
@@ -228,9 +294,10 @@
       }
     }catch(err){st.textContent=err?.message||String(err);}
   }
+  root.addEventListener("click",e=>{const b=e.target.closest("[data-emergency-action]");if(b){emergencyAction(b.dataset.emergencyAction).catch(err=>{const x=$("#emergencyStatus");if(x)x.textContent=err.message||String(err);if($("#ownerEmergencyStatus"))$("#ownerEmergencyStatus").textContent=err.message||String(err);});}});
   root.addEventListener("click",e=>{const b=e.target.closest("[data-cloud-action]");if(b){cloudAction(b.dataset.cloudAction);}});
   // Restore the existing Supabase session whenever Egg Warp starts; no password prompt is needed again unless the user logs out or the session is revoked.
-  getCloudClient().then(()=>{const st=$("#cloudStatus");if(st&&cloudUser)st.textContent="Welcome back! Your account session was restored automatically.";}).catch(err=>{const st=$("#cloudStatus");if(st)st.textContent="Could not restore your session: "+(err?.message||String(err));});
+  getCloudClient().then(()=>{const st=$("#cloudStatus");if(st&&cloudUser)st.textContent="Welcome back! Your account session was restored automatically.";if(cloudUser)syncEmergencyQueue().catch(()=>{});}).catch(err=>{const st=$("#cloudStatus");if(st)st.textContent="Could not restore your session: "+(err?.message||String(err));});
 
   root.addEventListener("click", e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.dataset.action&&["snapA","snapB","compare","scan","validate","calc","savePreset","showPresets","selectedPets","bulkPets","undo","redo"].includes(b.dataset.action)){try{extraAction(b.dataset.action)}catch(err){status(err.message,true);alert(err.message)}return;}if(b.dataset.multiplier){$("#adminBuffMultiplier").value=b.dataset.multiplier;localStorage.setItem("eggWarpAdminBuffMultiplierChoiceV1",b.dataset.multiplier);status("Multiplier set to "+b.dataset.multiplier+"x");beep();}else if(b.dataset.tab)tab(b.dataset.tab);else if(b.dataset.go)tab(b.dataset.go);else if(b.dataset.action)act(b.dataset.action);});
   $("#search").addEventListener("input",refresh);$("#petSearch").addEventListener("input",drawPets);$("#theme").addEventListener("change",e=>{nativeSet("eggWarpThemeV1",e.target.value);$(".panel").classList.toggle("lightmode",e.target.value==="light")});$("#autoBackup").checked=raw("eggWarpAutoBackupEnabledV1")!=="false";$("#autoBackup").addEventListener("change",e=>nativeSet("eggWarpAutoBackupEnabledV1",String(e.target.checked)));
