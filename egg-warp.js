@@ -190,14 +190,14 @@
         if(!/^[a-z0-9_]{3,20}$/.test(username))throw Error("Username must be 3–20 characters: letters, numbers or underscores.");
         if(!password)throw Error("Enter your password.");
         if(password.length<8)throw Error("Use a password with at least 8 characters.");
-        // Supabase Auth uses email/phone identifiers. A reserved .invalid address lets Egg Warp offer username-only login without collecting real email addresses.
-        const authEmail=username+"@users.eggwarp.invalid";
+        // Supabase requires an internal identifier for password login. This reserved .invalid identifier is generated from the username; no real address is collected.
+        const authIdentifier=username+"@users.eggwarp.invalid";
         const result=action==="signup"
-          ? await client.auth.signUp({email:authEmail,password,options:{data:{username}}})
-          : await client.auth.signInWithPassword({email:authEmail,password});
+          ? await client.auth.signUp({email:authIdentifier,password,options:{data:{username}}})
+          : await client.auth.signInWithPassword({email:authIdentifier,password});
         if(result.error)throw result.error;
         cloudUser=result.data.user||result.data.session?.user||null;renderCloudUser();
-        st.textContent=action==="signup"&&!result.data.session?"Account created, but Supabase email confirmation is still enabled. The project owner must turn it off in Authentication settings; no email can be received for username accounts.":"You're signed in. Your local save is still on this device.";
+        st.textContent=action==="signup"&&!result.data.session?"Account created, but account confirmation is still enabled. The project owner must turn it off in Authentication settings before username accounts can sign in.":"You're signed in. Your local save is still on this device.";
       }else if(action==="signout"){
         const {error}=await client.auth.signOut();if(error)throw error;
         cloudUser=null;renderCloudUser();st.textContent="Logged out. Your local game save was not changed.";
